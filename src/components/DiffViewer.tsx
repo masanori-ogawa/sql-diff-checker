@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   buildWordDiffParts,
   type SideBySideRow,
@@ -102,6 +102,13 @@ function rowCellClass(
   }
 }
 
+function extractText(rows: SideBySideRow[], side: 'left' | 'right'): string {
+  return rows
+    .map((r) => (side === 'left' ? r.left?.text : r.right?.text))
+    .filter((t): t is string => t !== undefined)
+    .join('\n')
+}
+
 interface DiffViewerProps {
   rows: SideBySideRow[]
 }
@@ -110,6 +117,40 @@ export function DiffViewer({ rows }: DiffViewerProps) {
   const leftScrollRef = useRef<HTMLDivElement>(null)
   const rightScrollRef = useRef<HTMLDivElement>(null)
   const syncing = useRef(false)
+  const [copyDoneLeft, setCopyDoneLeft] = useState(false)
+  const [copyDoneRight, setCopyDoneRight] = useState(false)
+
+  useEffect(() => {
+    if (!copyDoneLeft) return
+    const t = window.setTimeout(() => setCopyDoneLeft(false), 2000)
+    return () => window.clearTimeout(t)
+  }, [copyDoneLeft])
+
+  useEffect(() => {
+    if (!copyDoneRight) return
+    const t = window.setTimeout(() => setCopyDoneRight(false), 2000)
+    return () => window.clearTimeout(t)
+  }, [copyDoneRight])
+
+  const handleCopyLeft = useCallback(async () => {
+    const text = extractText(rows, 'left')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyDoneLeft(true)
+    } catch (e) {
+      console.error('クリップボードへのコピーに失敗しました。', e)
+    }
+  }, [rows])
+
+  const handleCopyRight = useCallback(async () => {
+    const text = extractText(rows, 'right')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyDoneRight(true)
+    } catch (e) {
+      console.error('クリップボードへのコピーに失敗しました。', e)
+    }
+  }, [rows])
 
   const syncScroll = useCallback((source: 'left' | 'right') => {
     const left = leftScrollRef.current
@@ -127,9 +168,18 @@ export function DiffViewer({ rows }: DiffViewerProps) {
   return (
     <section className="mt-8 grid gap-4 md:grid-cols-2">
       <div>
-        <h2 className="mb-2 text-left text-sm font-semibold text-slate-700 dark:text-slate-300">
-          整形後 · 左
-        </h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-left text-sm font-semibold text-slate-700 dark:text-slate-300">
+            整形後 · 左
+          </h2>
+          <button
+            type="button"
+            onClick={handleCopyLeft}
+            className="shrink-0 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          >
+            {copyDoneLeft ? 'コピーしました' : 'SQL をコピー'}
+          </button>
+        </div>
         <div
           ref={leftScrollRef}
           onScroll={() => syncScroll('left')}
@@ -170,9 +220,18 @@ export function DiffViewer({ rows }: DiffViewerProps) {
         </div>
       </div>
       <div>
-        <h2 className="mb-2 text-left text-sm font-semibold text-slate-700 dark:text-slate-300">
-          整形後 · 右
-        </h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-left text-sm font-semibold text-slate-700 dark:text-slate-300">
+            整形後 · 右
+          </h2>
+          <button
+            type="button"
+            onClick={handleCopyRight}
+            className="shrink-0 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          >
+            {copyDoneRight ? 'コピーしました' : 'SQL をコピー'}
+          </button>
+        </div>
         <div
           ref={rightScrollRef}
           onScroll={() => syncScroll('right')}
